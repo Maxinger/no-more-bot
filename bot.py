@@ -2,6 +2,7 @@
 import datetime
 import logging
 import os
+import sys
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -140,6 +141,7 @@ def configure_logging() -> str:
     logging.basicConfig(
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         level=getattr(logging, log_level, logging.INFO),
+        stream=sys.stdout,
     )
     return log_level
 
