@@ -28,3 +28,5 @@ Use these numbers when discussing or changing bot behavior. Buttons are denoted 
 19. `[📊 Reports]` -> `[🏠 All]` -> Output ActivityWeeksReportText for all home weeks with data -> Show `[Back to Reports]` and `[Back to Menu]` on one row
 20. `[📊 Reports]` -> `[🛏️ All]` -> Output ActivityWeeksReportText for all bed weeks with data -> Show `[Back to Reports]` and `[Back to Menu]` on one row
 21. `[📊 Reports]` -> `[Export]` -> Generate JSON export of all user data -> Send downloadable file -> Output confirmation -> Show `[Back to Reports]` and `[Back to Menu]` on one row
+22. `[📊 Reports]` -> `[🏠 Chart]` -> Show inline 🏠 progress chart (weekly goal time per week) -> Output confirmation -> Show `[Back to Reports]` and `[Back to Menu]` on one row
+23. `[📊 Reports]` -> `[🛏️ Chart]` -> Show inline 🛏️ progress chart (weekly goal time per week) -> Output confirmation -> Show `[Back to Reports]` and `[Back to Menu]` on one row

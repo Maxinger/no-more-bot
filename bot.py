@@ -38,10 +38,17 @@ from representation import (
     ActivityWeeksReportText,
     CurrentWeekSummaryText,
     InitialDataJsonBytes,
+    ProgressChartImage,
     WeekDetailsText,
 )
 from representation.formatting_utils import SEPARATOR
-from representation.icons import HOME_ICON, BED_ICON, TIME_ICON, GOALS_ICON, REPORTS_ICON
+from representation.icons import (
+    HOME_ICON,
+    BED_ICON,
+    TIME_ICON,
+    GOALS_ICON,
+    REPORTS_ICON,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +164,7 @@ record_activity = RecordActivityUseCase(repositories.records)
 set_week_goal = SetWeekGoalUseCase(repositories.goals)
 export_user_data = ExportUserDataUseCase(repositories.goals, repositories.records)
 initial_data_json_bytes = InitialDataJsonBytes()
+progress_chart = ProgressChartImage(load_week_progress)
 
 USER_DATA_PENDING_ACTION = "pending_action"
 BACK_TO_MENU_LABEL = "Back to Menu"
@@ -252,6 +260,10 @@ def reports_menu_keyboard() -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(f"{HOME_ICON} All", callback_data="report_all:home"),
                 InlineKeyboardButton(f"{BED_ICON} All", callback_data="report_all:bed"),
+            ],
+            [
+                InlineKeyboardButton(f"{HOME_ICON} Chart", callback_data="chart:home"),
+                InlineKeyboardButton(f"{BED_ICON} Chart", callback_data="chart:bed"),
             ],
             [
                 InlineKeyboardButton("Export", callback_data="export:data"),
@@ -722,6 +734,28 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         )
         text = "Export sent."
         reply_markup = reports_navigation_keyboard()
+    elif query.data.startswith("chart:"):
+        clear_pending_action(context)
+        token = query.data.split(":", 1)[1]
+        activity = parse_activity_token(token)
+        if activity is None:
+            text = "Unknown activity."
+        else:
+            payload = progress_chart.chart_for_activities(user, activities=(activity,))
+            if payload is None:
+                text = f"No {activity_icon(activity)} goal data yet."
+                reply_markup = reports_navigation_keyboard()
+            else:
+                await context.bot.send_photo(
+                    chat_id=query.message.chat_id,
+                    photo=InputFile(
+                        BytesIO(payload),
+                        filename=f"nomorebot-chart-{user_id}-{activity_token(activity)}.png",
+                    ),
+                    caption="Progress chart",
+                )
+                text = "Chart sent."
+                reply_markup = reports_navigation_keyboard()
     else:
         logger.warning("PROCESS callback ignored unknown data=%r", query.data)
         return

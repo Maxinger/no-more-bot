@@ -26,6 +26,7 @@ A minimal Telegram bot to track activities with a domain-driven implementation.
 - **Now** — Saves a home or bed activity immediately.
 - **Past** — Saves a home or bed activity for yesterday or a specific date/time.
 - **Goals** — Shows recent progress and lets you set activity goals.
+- **Reports** — Week details, all-weeks summaries, progress charts (goal time per week, one per activity) and data export.
 
 By default, data is stored in SQLite (`REPOSITORY_BACKEND=db`). When the
 configured database does not exist, or when the main tables are empty, the bot

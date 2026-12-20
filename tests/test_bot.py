@@ -260,10 +260,14 @@ class BotHelpersTest(unittest.TestCase):
         self.assertEqual(markup.inline_keyboard[1][0].callback_data, "report_all:home")
         self.assertEqual(markup.inline_keyboard[1][1].text, "🛏️ All")
         self.assertEqual(markup.inline_keyboard[1][1].callback_data, "report_all:bed")
-        self.assertEqual(markup.inline_keyboard[2][0].text, "Export")
-        self.assertEqual(markup.inline_keyboard[2][0].callback_data, "export:data")
-        self.assertEqual(markup.inline_keyboard[3][0].text, "Back to Menu")
-        self.assertEqual(markup.inline_keyboard[3][0].callback_data, "menu:main")
+        self.assertEqual(markup.inline_keyboard[2][0].text, "🏠 Chart")
+        self.assertEqual(markup.inline_keyboard[2][0].callback_data, "chart:home")
+        self.assertEqual(markup.inline_keyboard[2][1].text, "🛏️ Chart")
+        self.assertEqual(markup.inline_keyboard[2][1].callback_data, "chart:bed")
+        self.assertEqual(markup.inline_keyboard[3][0].text, "Export")
+        self.assertEqual(markup.inline_keyboard[3][0].callback_data, "export:data")
+        self.assertEqual(markup.inline_keyboard[4][0].text, "Back to Menu")
+        self.assertEqual(markup.inline_keyboard[4][0].callback_data, "menu:main")
 
     def test_pending_reply_markup_contains_back_to_menu_button(self) -> None:
         markup = bot.pending_reply_markup("event_yesterday")
@@ -415,6 +419,7 @@ class FakeCallbackQuery:
 class FakeBot:
     def __init__(self) -> None:
         self.documents = []
+        self.photos = []
 
     async def send_document(self, chat_id, document, caption=None):
         self.documents.append(
@@ -424,6 +429,25 @@ class FakeBot:
                 "caption": caption,
             }
         )
+
+    async def send_photo(self, chat_id, photo, caption=None):
+        self.photos.append(
+            {
+                "chat_id": chat_id,
+                "photo": photo,
+                "caption": caption,
+            }
+        )
+
+
+class FakeProgressChart:
+    def __init__(self, payload: bytes | None = b"PNGDATA") -> None:
+        self.payload = payload
+        self.calls = []
+
+    def chart_for_activities(self, user, activities=None):
+        self.calls.append((user.id, activities))
+        return self.payload
 
 
 class FakeExportUserData:
@@ -1009,6 +1033,68 @@ class CallbackHandlerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(markup.inline_keyboard[0][0].callback_data, "menu:reports")
         self.assertEqual(markup.inline_keyboard[0][1].text, "Back to Menu")
         self.assertEqual(markup.inline_keyboard[0][1].callback_data, "menu:main")
+
+    async def test_chart_button_sends_photo_and_shows_confirmation(self) -> None:
+        original_progress_chart = bot.progress_chart
+        fake_chart = FakeProgressChart(b"PNGDATA")
+        bot.progress_chart = fake_chart
+        fake_bot = FakeBot()
+        query = FakeCallbackQuery("chart:home", chat_id=789)
+        update = types.SimpleNamespace(
+            effective_user=types.SimpleNamespace(id=123),
+            callback_query=query,
+        )
+        context = types.SimpleNamespace(
+            user_data={bot.USER_DATA_PENDING_ACTION: {"kind": "goal_manual"}},
+            bot=fake_bot,
+        )
+
+        try:
+            await bot.button_callback(update, context)
+        finally:
+            bot.progress_chart = original_progress_chart
+
+        self.assertEqual(query.answers, 1)
+        self.assertNotIn(bot.USER_DATA_PENDING_ACTION, context.user_data)
+        self.assertEqual(fake_chart.calls, [(123, (bot.Activity.HOME,))])
+        self.assertEqual(len(fake_bot.photos), 1)
+        self.assertEqual(fake_bot.photos[0]["chat_id"], 789)
+        self.assertEqual(fake_bot.photos[0]["caption"], "Progress chart")
+        self.assertEqual(fake_bot.photos[0]["photo"].filename, "nomorebot-chart-123-home.png")
+        self.assertEqual(query.edits[0]["text"], "Chart sent.")
+        markup = query.edits[0]["reply_markup"]
+        self.assertEqual(markup.inline_keyboard[0][0].text, "Back to Reports")
+        self.assertEqual(markup.inline_keyboard[0][0].callback_data, "menu:reports")
+        self.assertEqual(markup.inline_keyboard[0][1].text, "Back to Menu")
+        self.assertEqual(markup.inline_keyboard[0][1].callback_data, "menu:main")
+
+    async def test_chart_button_without_goals_replies_with_message_and_no_photo(self) -> None:
+        original_progress_chart = bot.progress_chart
+        fake_chart = FakeProgressChart(None)
+        bot.progress_chart = fake_chart
+        fake_bot = FakeBot()
+        query = FakeCallbackQuery("chart:bed", chat_id=789)
+        update = types.SimpleNamespace(
+            effective_user=types.SimpleNamespace(id=123),
+            callback_query=query,
+        )
+        context = types.SimpleNamespace(
+            user_data={bot.USER_DATA_PENDING_ACTION: {"kind": "goal_manual"}},
+            bot=fake_bot,
+        )
+
+        try:
+            await bot.button_callback(update, context)
+        finally:
+            bot.progress_chart = original_progress_chart
+
+        self.assertEqual(query.answers, 1)
+        self.assertNotIn(bot.USER_DATA_PENDING_ACTION, context.user_data)
+        self.assertEqual(len(fake_bot.photos), 0)
+        self.assertEqual(query.edits[0]["text"], "No 🛏️ goal data yet.")
+        markup = query.edits[0]["reply_markup"]
+        self.assertEqual(markup.inline_keyboard[0][0].text, "Back to Reports")
+        self.assertEqual(markup.inline_keyboard[0][0].callback_data, "menu:reports")
 
     async def test_reports_button_shows_reports_menu(self) -> None:
         query = FakeCallbackQuery("menu:reports")
